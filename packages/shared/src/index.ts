@@ -15,3 +15,18 @@ export { initTelemetry, shutdownTelemetry } from './telemetry.js';
 
 export type { EventPublisher, EventSubscriber, EventEnvelope } from './events.js';
 export { EventTopics } from './events.js';
+
+export { hashPassword, comparePassword, validatePasswordComplexity } from './password.js';
+
+export {
+  generateKeyPair,
+  signAccessToken,
+  verifyAccessToken,
+  generateRefreshToken,
+  hashToken,
+  exportJWK,
+} from './jwt.js';
+export type { AccessTokenPayload } from './jwt.js';
+
+export { createAuthMiddleware } from './auth-middleware.js';
+export type { AuthenticatedRequest } from './auth-middleware.js';
