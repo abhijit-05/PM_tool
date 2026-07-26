@@ -1,0 +1,27 @@
+{
+  "name": "taskflow",
+  "version": "1.0.0",
+  "private": true,
+  "description": "TaskFlow — Kanban-style team task/project management app",
+  "workspaces": [
+    "packages/shared",
+    "services/identity",
+    "services/workspace",
+    "services/board",
+    "services/task",
+    "services/notification",
+    "services/search",
+    "frontend"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "start": "docker compose up --build",
+    "start:dev": "docker compose up --build -d",
+    "stop": "docker compose down",
+    "lint": "npm run lint --workspaces --if-present"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
