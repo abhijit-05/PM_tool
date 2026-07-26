@@ -4,6 +4,7 @@
 **Date:** 2026-07-25
 **Related requirements:** C2, NFR-4, NFR-8
 **Depends on:** ADR-001
+**Amended by:** ADR-008 (pilot scaling profile)
 
 ## Context
 
@@ -24,6 +25,16 @@ Use **Azure Container Apps** for all backend services. ACA is built on Kubernete
 **Negative / trade-offs**
 - Less low-level control than AKS (no custom CNI, no direct node access) — acceptable, since this project doesn't need it.
 - Smaller ecosystem of examples/tools than AKS, which is more ubiquitous in reference material an agent may have seen.
+
+## Pilot Profile Amendment (ADR-008)
+
+The decision above is unchanged: Container Apps remains the compute platform. For the pilot, every service is pinned to the **consumption plan with minimum replicas set to zero**.
+
+This exercises the scale-to-zero capability cited above as a reason for choosing ACA, so the amendment reinforces this decision rather than weakening it. Idle services cost nothing; the first request after an idle period pays a cold start.
+
+Accepted limitations: cold-start latency on every path after idle, no dedicated workload profile, and no load testing of the scale-out rules. NFR-2 and NFR-4 are correspondingly relaxed — see ADR-008.
+
+Note that the Service-Bus-queue-length scaling trigger mentioned in the Decision is unavailable during the pilot, because ADR-004 is amended to use a database-backed outbox instead. Pilot services scale on HTTP concurrency only.
 
 ## Alternatives Considered
 

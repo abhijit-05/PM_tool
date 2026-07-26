@@ -1,2 +1,5 @@
 # opencode local tool config (commands/skills), not project source
 .opencode/
+
+# Ralph run state: machine-readable progress, rebuilt on each run
+.ralph/

@@ -14,6 +14,9 @@
 ## Dependency Graph
 
 ```
+CAP-0 Project Scaffolding & Local Dev Environment
+    │
+    ▼
 CAP-1 Auth & User Management
     │
     ▼
@@ -32,13 +35,96 @@ CAP-4 Task Management
     └──► CAP-7 Search & Filtering  (also depends on CAP-3)
 ```
 
-Build order: **CAP-1 → CAP-2 → CAP-3 → CAP-4 → CAP-5 → CAP-6 → CAP-7**. CAP-6 and CAP-7 could theoretically be built in parallel once CAP-5 and CAP-3/4 respectively are done, but sequential order is recommended for a single agent to keep event contracts stable.
+Build order: **CAP-0 → CAP-1 → CAP-2 → CAP-3 → CAP-4 → CAP-5 → CAP-6 → CAP-7**. CAP-6 and CAP-7 could theoretically be built in parallel once CAP-5 and CAP-3/4 respectively are done, but sequential order is recommended for a single agent to keep event contracts stable.
+
+---
+
+## CAP-0 — Project Scaffolding & Local Dev Environment
+
+**Depends on:** none (foundation capability)
+**Owning service:** repository-wide
+**Satisfies:** NFR-7, NFR-8
+**Governed by:** ADR-001 (service boundaries), ADR-002 (compute platform), ADR-003 (database-per-service), ADR-007 (TypeScript on Node.js), ADR-008 (pilot deployment profile)
+
+### Summary
+Establishes the buildable, runnable, testable substrate every later capability assumes: repository layout, per-service skeletons, a local environment that starts with one command, and a test harness that runs. No domain logic. This capability exists so that CAP-1 implements authentication rather than simultaneously inventing the project.
+
+### Requirements (ADDED)
+
+- **Requirement: Repository structure**
+  - The repository SHALL contain one directory per backend service named in TDD §2, plus a frontend directory, plus a location for infrastructure definitions.
+  - Scenario: Service directories exist
+    - **WHEN** the repository is inspected after this capability completes
+    - **THEN** directories exist for identity, workspace, board, task, notification and search services, and for the React frontend
+    - **AND** each backend service directory contains its own dependency manifest, so services remain independently buildable per ADR-001
+
+- **Requirement: Build, test and start commands**
+  - The repository SHALL expose a single documented command for each of build, test and start, executable from the repository root.
+  - Scenario: Commands are discoverable and succeed
+    - **WHEN** the documented build command is run on a clean checkout
+    - **THEN** it completes without error
+  - Scenario: Test command runs green on an empty project
+    - **WHEN** the documented test command is run
+    - **THEN** it executes the test harness and reports success with at least one passing smoke test
+    - **AND** a failing test causes a non-zero exit code, so automation can distinguish pass from fail
+
+- **Requirement: Local development environment**
+  - The repository SHALL provide a Docker Compose definition that starts every service and its backing dependencies locally, per NFR-8.
+  - Scenario: Environment starts from one command
+    - **WHEN** the documented start command is run
+    - **THEN** all service containers and a PostgreSQL instance reach a healthy state
+    - **AND** each service is reachable on its documented local port
+  - Scenario: Per-service database isolation
+    - **WHEN** the local environment is running
+    - **THEN** each backend service has its own database or schema and holds credentials only for its own, per ADR-003
+
+- **Requirement: Service skeleton baseline**
+  - Every backend service SHALL expose a health endpoint and initialise structured logging and OpenTelemetry tracing at startup, per NFR-7.
+  - Scenario: Health endpoint responds
+    - **WHEN** a running service receives a request on its health path
+    - **THEN** it returns a success status without requiring authentication
+  - Scenario: Trace context propagates
+    - **WHEN** a request carrying a `traceparent` header reaches a service
+    - **THEN** the same correlation identifier appears in that service's log output
+
+- **Requirement: API Gateway routing skeleton**
+  - The local environment SHALL route the path prefixes defined in TDD §3 to their owning services, per ADR-006.
+  - Scenario: Prefix routing
+    - **WHEN** a request is made to a documented path prefix such as `/api/identity` or `/api/tasks`
+    - **THEN** it reaches the owning service
+    - **AND** an unknown prefix returns a not-found response rather than reaching an arbitrary service
+
+- **Requirement: Configuration without embedded secrets**
+  - Services SHALL read configuration from the environment, and the repository SHALL contain no secret values, per TDD §5.
+  - Scenario: Documented configuration
+    - **WHEN** the repository is inspected
+    - **THEN** an example environment file documents every required variable by name with no real values
+    - **AND** the real environment file is excluded from version control
+
+### API Surface (indicative)
+Health endpoints only, one per service. No domain endpoints.
+
+### Data owned
+None. Schema ownership is established per service, but no domain tables are created — those belong to the capability that owns the data.
+
+### Events published
+None. Messaging topology is provisioned in the local environment but no domain events are defined here.
+
+### Out of scope for this capability
+Any domain logic or endpoint. Token issuance and authentication middleware behaviour (CAP-1). Azure infrastructure-as-code, CI/CD pipelines, and cloud deployment — deployment is a later concern and the TDD treats Docker Compose as the local equivalent. Production observability configuration beyond in-service bootstrap.
+
+### Notes for the agent
+The language and runtime are fixed by ADR-007: TypeScript on Node.js, one package and container image per service, with cross-cutting concerns in internal shared packages and no shared domain logic.
+
+Async messaging needs no external broker. ADR-004 is amended by ADR-008 to use a transactional outbox in PostgreSQL with a poller, so the local environment requires no messaging infrastructure. Scaffold the publisher and subscriber **interfaces** in this capability so later capabilities depend on those rather than on any transport client; the outbox implementation itself belongs to the first capability that publishes an event.
+
+Infrastructure definitions must support a full teardown, not only a deploy — ADR-008 treats idle infrastructure as a defect.
 
 ---
 
 ## CAP-1 — Auth & User Management
 
-**Depends on:** none (foundation capability)
+**Depends on:** CAP-0 (needs the buildable project substrate)
 **Owning service:** Identity Service
 **Satisfies:** FR-1.1–FR-1.7, NFR-1, NFR-8
 **Governed by:** ADR-005 (self-issued JWT)
@@ -424,7 +510,8 @@ Because this store is derived, it does not need cross-service transactional guar
 
 | ID | Capability | Depends on | Service | FRs |
 |---|---|---|---|---|
-| CAP-1 | Auth & User Management | — | Identity | FR-1 |
+| CAP-0 | Project Scaffolding & Local Dev Environment | — | repository-wide | NFR-7, NFR-8 |
+| CAP-1 | Auth & User Management | CAP-0 | Identity | FR-1 |
 | CAP-2 | Workspace & Team Management | CAP-1 | Workspace | FR-2 |
 | CAP-3 | Board & Project Management | CAP-2 | Board | FR-3 |
 | CAP-4 | Task Management | CAP-3 | Task | FR-4 |

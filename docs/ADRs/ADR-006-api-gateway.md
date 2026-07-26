@@ -4,6 +4,7 @@
 **Date:** 2026-07-25
 **Related requirements:** NFR-1, C2
 **Depends on:** ADR-001, ADR-002, ADR-005
+**Amended by:** ADR-008 (pilot tier)
 
 ## Context
 
@@ -24,6 +25,14 @@ Use **Azure API Management (APIM)** as the gateway in front of all backend servi
 **Negative / trade-offs**
 - Adds a managed resource with its own configuration surface (policies, products, APIs) that must be defined as part of infra-as-code.
 - Slight added latency per request versus calling services directly (acceptable given NFR-3's targets, which include gateway overhead).
+
+## Pilot Profile Amendment (ADR-008)
+
+The decision above is unchanged: APIM remains the gateway. For the pilot it is deployed on the **consumption tier** rather than a provisioned tier.
+
+The consumption tier retains what this ADR actually requires — path-prefix routing to each Container App, JWT validation at the edge against the Identity Service's JWKS endpoint, per-route rate limiting, and Azure Monitor logging. It bills per request instead of per hour, so an idle gateway costs nothing.
+
+Accepted limitations for the pilot: cold-start latency on the first request after an idle period, no virtual network integration, and a longer initial provisioning time. None of these affect the architectural role the gateway plays.
 
 ## Alternatives Considered
 
