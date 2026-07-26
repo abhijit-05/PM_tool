@@ -17,11 +17,16 @@
     "@opentelemetry/sdk-trace-base": "^1.30.0",
     "@opentelemetry/exporter-trace-otlp-http": "^0.57.0",
     "@opentelemetry/resources": "^1.30.0",
-    "@opentelemetry/semantic-conventions": "^1.28.0"
+    "@opentelemetry/semantic-conventions": "^1.28.0",
+    "bcryptjs": "^2.4.3",
+    "jose": "^6.0.0",
+    "pg": "^8.13.0"
   },
   "devDependencies": {
     "typescript": "^5.7.0",
     "vitest": "^3.0.0",
-    "@types/node": "^22.0.0"
+    "@types/node": "^22.0.0",
+    "@types/bcryptjs": "^2.4.6",
+    "@types/pg": "^8.11.0"
   }
 }
