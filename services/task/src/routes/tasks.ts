@@ -9,6 +9,7 @@ import { Router, type Response } from 'express';
 import { requireAuth, type AuthenticatedRequest } from '../middleware/auth.js';
 import { requireBoardMembership, type BoardMembershipRequest } from '../middleware/membership.js';
 import { getPool } from '../db.js';
+import { appendActivity } from '../activity.js';
 
 const router = Router();
 
@@ -58,6 +59,15 @@ router.post('/boards/:boardId/tasks', requireAuth, requireBoardMembership, async
     );
 
     const task = result.rows[0];
+
+    // Append activity log
+    await appendActivity({
+      taskId: task.id,
+      actorId: userId,
+      eventType: 'task.created',
+      payload: { title: task.title, columnId: targetColumnId },
+    });
+
     res.status(201).json({
       id: task.id,
       boardId,
@@ -252,6 +262,16 @@ router.patch('/tasks/:id', requireAuth, async (req: AuthenticatedRequest, res: R
       params
     );
 
+    // Append activity log for due date changes
+    if (dueDate !== undefined) {
+      await appendActivity({
+        taskId,
+        actorId: req.user!.sub,
+        eventType: 'task.due_date_changed',
+        payload: { dueDate },
+      });
+    }
+
     res.json({ message: 'Task updated' });
   } catch (error) {
     console.error('Update task error:', error);
@@ -315,6 +335,14 @@ router.patch('/tasks/:id/move', requireAuth, async (req: AuthenticatedRequest, r
       `UPDATE tasks SET column_id = $1, updated_at = NOW() WHERE id = $2`,
       [columnId, taskId]
     );
+
+    // Append activity log
+    await appendActivity({
+      taskId,
+      actorId: req.user!.sub,
+      eventType: 'task.status_changed',
+      payload: { oldColumnId, newColumnId: columnId },
+    });
 
     // Publish task.status_changed event
     console.log(JSON.stringify({

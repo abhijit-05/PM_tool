@@ -5,6 +5,8 @@ import { getPool, closePool } from './db.js';
 import tasksRouter from './routes/tasks.js';
 import assignmentsRouter from './routes/assignments.js';
 import labelsRouter from './routes/labels.js';
+import commentsRouter from './routes/comments.js';
+import activityRouter from './routes/activity.js';
 import { handleBoardDeleted } from './events/board-deleted.js';
 
 const config = loadConfig('task', 3004);
@@ -47,6 +49,10 @@ async function start() {
   app.use('/', assignmentsRouter);
   // Workspace-scoped label routes and task-label routes
   app.use('/', labelsRouter);
+  // Comment routes: /tasks/:taskId/comments, /comments/:commentId
+  app.use('/', commentsRouter);
+  // Activity log routes: /tasks/:taskId/activity
+  app.use('/', activityRouter);
 
   // Event endpoint for board.deleted (called by event consumer)
   app.post('/events/board-deleted', async (req, res) => {

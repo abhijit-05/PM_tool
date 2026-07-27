@@ -188,4 +188,29 @@ CREATE TABLE IF NOT EXISTS task_labels (
 CREATE INDEX IF NOT EXISTS idx_task_labels_task_id ON task_labels(task_id);
 CREATE INDEX IF NOT EXISTS idx_task_labels_label_id ON task_labels(label_id);
 
+CREATE TABLE IF NOT EXISTS comments (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    task_id UUID NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    author_id UUID NOT NULL,
+    body TEXT NOT NULL,
+    edited_at TIMESTAMPTZ,
+    deleted_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_comments_task_id ON comments(task_id);
+CREATE INDEX IF NOT EXISTS idx_comments_author_id ON comments(author_id);
+
+CREATE TABLE IF NOT EXISTS activity_log (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    task_id UUID NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    actor_id UUID NOT NULL,
+    event_type VARCHAR(50) NOT NULL,
+    payload_json JSONB NOT NULL DEFAULT '{}',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_activity_log_task_id ON activity_log(task_id);
+CREATE INDEX IF NOT EXISTS idx_activity_log_created_at ON activity_log(task_id, created_at DESC);
+
 RESET search_path;
