@@ -6,6 +6,7 @@
 
 import { Router, type Response } from 'express';
 import { requireAuth, type AuthenticatedRequest } from '../middleware/auth.js';
+import { appendToOutbox } from '@taskflow/shared';
 import { requireMembership, requireRole, type MembershipRequest } from '../middleware/membership.js';
 import { getPool } from '../db.js';
 
@@ -330,6 +331,12 @@ router.delete('/boards/:id', requireAuth, async (req: MembershipRequest, res: Re
       payload: { boardId, workspaceId: board.workspace_id },
       timestamp: new Date().toISOString(),
     }));
+
+    // Append to outbox for async consumers (ADR-004)
+    await appendToOutbox(pool, {
+      eventType: 'board.deleted',
+      payload: { boardId, workspaceId: board.workspace_id },
+    });
 
     res.json({ message: 'Board deleted' });
   } catch (error) {

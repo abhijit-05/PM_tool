@@ -30,3 +30,9 @@ export type { AccessTokenPayload } from './jwt.js';
 
 export { createAuthMiddleware } from './auth-middleware.js';
 export type { AuthenticatedRequest } from './auth-middleware.js';
+
+export { appendToOutbox } from './outbox.js';
+export type { OutboxEvent } from './outbox.js';
+
+export { startOutboxPoller } from './outbox-consumer.js';
+export type { OutboxHandler, PollerOptions } from './outbox-consumer.js';

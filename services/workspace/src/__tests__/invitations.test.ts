@@ -21,6 +21,7 @@ vi.mock('@taskflow/shared', async () => {
     // Mock token generation and hashing for predictable test results
     generateRefreshToken: () => 'mock-refresh-token-abc123',
     hashToken: (token: string) => `hashed-${token}`,
+    appendToOutbox: vi.fn().mockResolvedValue(undefined),
   };
 });
 

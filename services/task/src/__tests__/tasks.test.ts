@@ -18,6 +18,7 @@ vi.mock('@taskflow/shared', async () => {
       req.user = { sub: 'test-user-id', email: 'test@example.com' };
       next();
     },
+    appendToOutbox: vi.fn().mockResolvedValue(undefined),
   };
 });
 

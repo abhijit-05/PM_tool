@@ -9,6 +9,7 @@ import { Router, type Response } from 'express';
 import { requireAuth, type AuthenticatedRequest } from '../middleware/auth.js';
 import { getPool } from '../db.js';
 import { appendActivity } from '../activity.js';
+import { appendToOutbox } from '@taskflow/shared';
 
 const router = Router();
 
@@ -89,6 +90,17 @@ router.post('/tasks/:taskId/assignees', requireAuth, async (req: AuthenticatedRe
       payload: { taskId, boardId: access.boardId, assigneeUserId: userId },
       timestamp: new Date().toISOString(),
     }));
+
+    // Append to outbox for async consumers (ADR-004)
+    await appendToOutbox(getPool(), {
+      eventType: 'task.assigned',
+      payload: {
+        taskId,
+        boardId: access.boardId,
+        assigneeId: userId,
+        assignedBy: req.user!.sub,
+      },
+    });
 
     res.status(201).json({ message: 'User assigned' });
   } catch (error) {
