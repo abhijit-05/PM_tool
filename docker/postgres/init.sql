@@ -287,3 +287,31 @@ CREATE TABLE IF NOT EXISTS notification_prefs (
 CREATE INDEX IF NOT EXISTS idx_notification_prefs_user_id ON notification_prefs(user_id);
 
 RESET search_path;
+
+-- Search Service schema tables
+SET search_path TO search;
+
+CREATE TABLE IF NOT EXISTS search_index (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    task_id UUID NOT NULL UNIQUE,
+    workspace_id UUID NOT NULL,
+    board_id UUID NOT NULL,
+    title VARCHAR(500) NOT NULL,
+    description TEXT,
+    priority VARCHAR(20) DEFAULT 'medium',
+    status VARCHAR(50) DEFAULT 'backlog',
+    due_date TIMESTAMPTZ,
+    assignee_ids UUID[] NOT NULL DEFAULT '{}',
+    label_ids UUID[] NOT NULL DEFAULT '{}',
+    search_vector tsvector NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_search_index_workspace ON search_index(workspace_id);
+CREATE INDEX IF NOT EXISTS idx_search_index_board ON search_index(board_id);
+CREATE INDEX IF NOT EXISTS idx_search_index_search ON search_index USING GIN(search_vector);
+CREATE INDEX IF NOT EXISTS idx_search_index_priority ON search_index(priority);
+CREATE INDEX IF NOT EXISTS idx_search_index_due_date ON search_index(due_date);
+
+RESET search_path;
