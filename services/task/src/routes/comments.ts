@@ -10,6 +10,7 @@ import { Router, type Response } from 'express';
 import { requireAuth, type AuthenticatedRequest } from '../middleware/auth.js';
 import { getPool } from '../db.js';
 import { appendActivity } from '../activity.js';
+import { appendToOutbox } from '@taskflow/shared';
 
 const router = Router();
 
@@ -90,6 +91,12 @@ router.post('/tasks/:taskId/comments', requireAuth, async (req: AuthenticatedReq
       payload: { taskId, commentId: comment.id, authorId: userId, mentions },
       timestamp: new Date().toISOString(),
     }));
+
+    // Append to outbox for async consumers (ADR-004)
+    await appendToOutbox(getPool(), {
+      eventType: 'task.commented',
+      payload: { taskId, commentId: comment.id, authorId: userId, mentions, bodyExcerpt: body.trim().slice(0, 500) },
+    });
 
     res.status(201).json({
       id: comment.id,

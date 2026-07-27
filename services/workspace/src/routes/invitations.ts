@@ -6,7 +6,7 @@
  */
 
 import { Router, type Response } from 'express';
-import { createAuthMiddleware, type AuthenticatedRequest, generateRefreshToken, hashToken } from '@taskflow/shared';
+import { createAuthMiddleware, type AuthenticatedRequest, generateRefreshToken, hashToken, appendToOutbox } from '@taskflow/shared';
 import { getPool } from '../db.js';
 import { checkMembership } from './workspaces.js';
 
@@ -90,6 +90,18 @@ router.post('/:wsId/invitations', requireAuth, async (req: AuthenticatedRequest,
       payload: { workspaceId: wsId, email: email.toLowerCase(), role: inviteRole, invitationId: result.rows[0].id },
       timestamp: new Date().toISOString(),
     }));
+
+    // Append to outbox for async consumers (ADR-004)
+    await appendToOutbox(pool, {
+      eventType: 'workspace.invite_sent',
+      payload: {
+        workspaceId: wsId,
+        email: email.toLowerCase(),
+        role: inviteRole,
+        invitationId: result.rows[0].id,
+        invitedBy: actorId,
+      },
+    });
 
     // In dev mode, log the token
     if (process.env.NODE_ENV !== 'production') {

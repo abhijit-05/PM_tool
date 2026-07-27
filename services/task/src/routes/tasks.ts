@@ -10,6 +10,7 @@ import { requireAuth, type AuthenticatedRequest } from '../middleware/auth.js';
 import { requireBoardMembership, type BoardMembershipRequest } from '../middleware/membership.js';
 import { getPool } from '../db.js';
 import { appendActivity } from '../activity.js';
+import { appendToOutbox } from '@taskflow/shared';
 
 const router = Router();
 
@@ -350,6 +351,12 @@ router.patch('/tasks/:id/move', requireAuth, async (req: AuthenticatedRequest, r
       payload: { taskId, boardId: task.board_id, oldColumnId, newColumnId: columnId },
       timestamp: new Date().toISOString(),
     }));
+
+    // Append to outbox for async consumers (ADR-004)
+    await appendToOutbox(getPool(), {
+      eventType: 'task.status_changed',
+      payload: { taskId, boardId: task.board_id, oldColumnId, newColumnId: columnId },
+    });
 
     res.json({ message: 'Task moved' });
   } catch (error) {
