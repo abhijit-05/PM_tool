@@ -1,4 +1,5 @@
 import express from 'express';
+import { readFileSync } from 'fs';
 import { loadConfig, createLogger, initTelemetry, generateKeyPair } from '@taskflow/shared';
 import { getPool, closePool } from './db.js';
 import registerRouter from './routes/register.js';
@@ -15,13 +16,20 @@ initTelemetry(config.serviceName, config.otelExporterEndpoint);
 const logger = createLogger(config.serviceName);
 
 async function start() {
-  // Generate RSA key pair for JWT signing if not provided via env
+  // Load RSA key pair for JWT signing.
+  // Priority: 1) pre-generated PEM files on disk, 2) env vars, 3) generate at runtime.
   if (!process.env.JWT_PRIVATE_KEY || !process.env.JWT_PUBLIC_KEY) {
-    logger.info('Generating RSA key pair for JWT signing...');
-    const keyPair = await generateKeyPair();
-    process.env.JWT_PRIVATE_KEY = keyPair.privateKey;
-    process.env.JWT_PUBLIC_KEY = keyPair.publicKey;
-    logger.info('RSA key pair generated successfully');
+    try {
+      process.env.JWT_PRIVATE_KEY = readFileSync('/app/jwt_private.pem', 'utf-8');
+      process.env.JWT_PUBLIC_KEY = readFileSync('/app/jwt_public.pem', 'utf-8');
+      logger.info('RSA key pair loaded from PEM files');
+    } catch {
+      logger.info('Generating RSA key pair for JWT signing...');
+      const keyPair = await generateKeyPair();
+      process.env.JWT_PRIVATE_KEY = keyPair.privateKey;
+      process.env.JWT_PUBLIC_KEY = keyPair.publicKey;
+      logger.info('RSA key pair generated successfully');
+    }
   }
 
   // Test database connection
