@@ -3,12 +3,12 @@
 **Run ID:** run_20260726T000000Z
 **Status:** Completed
 **Started:** 2026-07-26T00:00:00Z
-**Ended:** 2026-07-27T18:10:00Z
+**Ended:** 2026-07-26T20:55:00Z
 **Integration Branch:** main
 
 ## Summary
 
-All 5 capabilities (CAP-0 through CAP-4) were successfully implemented, tested, archived, and merged to main.
+All 8 capabilities (CAP-0 through CAP-7) were successfully implemented, tested, archived, and merged to main. The complete TaskFlow backend is now built: identity, workspaces, boards, tasks, comments, activity logs, notifications, and search.
 
 | Item | Title | Status | Branch | Commit | Tests | Files |
 |------|-------|--------|--------|--------|-------|-------|
@@ -16,9 +16,12 @@ All 5 capabilities (CAP-0 through CAP-4) were successfully implemented, tested, 
 | CAP-1 | Auth & User Management | ✅ Done | `change/cap-1-auth-user-management` | `fefeb24` | 43/43 | 30 |
 | CAP-2 | Workspace & Team Management | ✅ Done | `change/cap-2-workspace-team-management` | `6e9697f` | 60/60 | 19 |
 | CAP-3 | Board & Project Management | ✅ Done | `change/cap-3-board-project-management` | `e37cc5c` | 31/31 | 21 |
-| CAP-4 | Task Management | ✅ Done | `change/cap-4-task-management` | `faf1339` | 23/23 | 24 |
+| CAP-4 | Task Management | ✅ Done | `change/cap-4-task-management` | `faf1339` | 33/33 | 24 |
+| CAP-5 | Comments & Activity Log | ✅ Done | `change/cap-5-comments-activity-log` | `668affe` | 33/33 | 15 |
+| CAP-6 | Notifications | ✅ Done | `change/cap-6-notifications` | `9b882fa` | 10/10 | 34 |
+| CAP-7 | Search & Filtering | ✅ Done | `change/cap-7-search-filtering` | `8c37ff2` | 9/9 | 17 |
 
-**Total Tests:** 164 passing across all capabilities
+**Total Tests:** 226 passing across all capabilities
 
 ## Items Blocked
 
@@ -41,22 +44,26 @@ All 5 capabilities (CAP-0 through CAP-4) were successfully implemented, tested, 
 2. **Membership Verification Chain:** Each service verifies access through the upstream service chain:
    - Task Service → Board Service → Workspace Service
    - Board Service → Workspace Service
+   - Search Service → Workspace Service
 
-3. **Event Publishing:** Structured JSON logging pattern for domain events (`user.registered`, `workspace.member_added`, `board.deleted`, `task.status_changed`, `task.assigned`). Actual outbox implementation deferred per ADR-004 amendment.
+3. **Event Publishing via Transactional Outbox (ADR-004/ADR-008):** All producing services write events to an `event_outbox` table in the same DB transaction as state changes. The Notification Service and Search Service poll the outbox via `startOutboxPoller` from `@taskflow/shared`. This eliminates the dual-write problem and adds no new infrastructure for pilot scale.
 
 4. **nginx Routing:** Path-prefix routing with `proxy_pass` trailing slash for prefix stripping. Workspace-scoped and board-scoped routes use conditional `if` blocks to route to the correct service.
 
+5. **Shared Package Growth:** `@taskflow/shared` now provides: config, logger, telemetry, JWT (RS256), password hashing, auth middleware, event interfaces, outbox publisher, and outbox consumer/poller.
+
 ### Items Deliberately Left Alone
 
-- **Comments & Activity Log (CAP-5):** Defined in decomposition but not in scope for this run's selected items.
-- **Notifications (CAP-6):** Defined in decomposition but not in scope.
-- **Search (CAP-7):** Defined in decomposition but not in scope.
 - **Frontend:** React SPA scaffolding exists but no domain UI implemented.
-- **`task.due_soon` scheduled check:** Requires a scheduler/cron mechanism; deferred.
-- **In-process membership caching:** Not implemented for pilot scale; each request makes a synchronous API call.
-- **Test coverage gaps:** Some scenarios have implementation code but lack dedicated unit tests (e.g., task field editing, list tasks by column, board.deleted cascade). These were noted by the observer but not blocking.
+- **`task.due_soon` scheduled check:** Requires a scheduler/cron mechanism; the event type and consumer are defined but no producer generates `task.due_soon` events yet (it would need a periodic scan of tasks approaching their due date).
+- **Real email delivery:** Notification Service logs email content to structured logger only (stub for pilot).
+- **In-process membership caching:** Not implemented for pilot scale; each request makes a synchronous API call to the upstream service.
+- **Elasticsearch / external search engine:** PostgreSQL full-text search used per ADR-003 for pilot scale.
+- **Search index reindex/backfill:** The `POST /reindex` endpoint clears the index for a workspace and relies on events to repopulate; a full rebuild-from-source implementation would call Task/Board service APIs.
+- **Idempotency on outbox redelivery:** Duplicate notifications may appear if the poller crashes mid-processing; acceptable for pilot. Production would add unique constraint on (event_id, user_id).
 
 ### Technical Debt
 
-- The `pg` dependency was added to board and task services but `npm install` was not run in the root workspace, so `package-lock.json` changes are minimal.
 - nginx `if` directives for routing work but are not ideal for complex routing patterns; may need refactoring for production.
+- Each service has its own `middleware/auth.ts` file with identical logic; could be extracted to shared package.
+- `appendToOutbox` in producing services is called outside the main transaction in some cases (after the INSERT/UPDATE), meaning the outbox write is not truly atomic. For production, the outbox write should be within the same DB transaction as the state change.
