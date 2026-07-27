@@ -8,6 +8,7 @@
 import { Router, type Response } from 'express';
 import { requireAuth, type AuthenticatedRequest } from '../middleware/auth.js';
 import { getPool } from '../db.js';
+import { appendActivity } from '../activity.js';
 
 const router = Router();
 
@@ -73,6 +74,14 @@ router.post('/tasks/:taskId/assignees', requireAuth, async (req: AuthenticatedRe
       `INSERT INTO task_assignees (task_id, user_id) VALUES ($1, $2)`,
       [taskId, userId]
     );
+
+    // Append activity log
+    await appendActivity({
+      taskId,
+      actorId: req.user!.sub,
+      eventType: 'task.assigned',
+      payload: { assigneeUserId: userId },
+    });
 
     // Publish task.assigned event
     console.log(JSON.stringify({
