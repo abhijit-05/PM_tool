@@ -37,3 +37,6 @@ coverage/
 
 # Docker
 docker-compose.override.yml
+
+# JWT keys (generated locally, never commit)
+*.pem

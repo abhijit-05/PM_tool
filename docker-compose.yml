@@ -50,6 +50,9 @@ services:
     environment:
       SERVICE_PORT: "3001"
       POSTGRES_DB: ${POSTGRES_DB:-taskflow}
+    volumes:
+      - ./jwt_private.pem:/app/jwt_private.pem:ro
+      - ./jwt_public.pem:/app/jwt_public.pem:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -68,6 +71,8 @@ services:
     environment:
       SERVICE_PORT: "3002"
       POSTGRES_DB: ${POSTGRES_DB:-taskflow}
+    volumes:
+      - ./jwt_public.pem:/app/jwt_public.pem:ro
     depends_on:
       postgres:
         condition: service_healthy
